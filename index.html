@@ -273,7 +273,9 @@ const SESSION = "session_01H7r1RHr6dMA78BGGHjFY32";
         server_not_connected: "Claude Code Remote bağlantısı yok. claude.ai Ayarlar → Bağlayıcılar'dan ekleyin.",
         needs_reauth: "Claude Code Remote bağlantısını claude.ai ayarlarından yenileyin.",
         blocked_by_policy: "Bu işlem bu görünümde kullanılamıyor." };
-      st.textContent = m[e.code] || "Gönderilemedi. Oturum kapalı olabilir; birazdan tekrar deneyin.";
+      const det = (e && (e.code || e.name)) + (e && e.message ? ": " + String(e.message).slice(0, 220) : "");
+      st.textContent = (m[e.code] || "Gönderilemedi.") + " [" + det + "]";
+      console.error("refresh", e);
       btn.disabled = false;
     }
   };
