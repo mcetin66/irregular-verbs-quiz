@@ -255,27 +255,23 @@ document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => setTab(
 document.querySelectorAll("#comps button").forEach(b => b.onclick = () => boot(b.dataset.c));
 try { tab = localStorage.getItem("tab") || "list"; COMP = localStorage.getItem("comp") || "ucl"; } catch (e) {}
 boot(COMPS[COMP] ? COMP : "ucl");
-// ---- Güncelle düğmesi: bu sayfanın Claude oturumuna güncelleme isteği gönderir ----
-const SESSION = "session_01H7r1RHr6dMA78BGGHjFY32";
+// ---- Güncelle düğmesi: sayfaya Claude'a gönderilen bir yorum bırakır ----
 (async () => {
   const btn = $("#refresh"), st = $("#rstat");
-  const mcp = window.claude ? await window.claude.use("mcp").catch(() => null) : null;
-  if (!mcp) return;
+  const cm = window.claude ? await window.claude.use("comments").catch(() => null) : null;
+  if (!cm) return;
+  const can = await cm.canSendToClaude().catch(() => "off");
+  if (can !== "available") { if (can === "no_session") { btn.hidden = false; btn.disabled = true; st.textContent = "Claude oturumu şu an kapalı."; } return; }
   btn.hidden = false;
   btn.onclick = async () => {
     btn.disabled = true; st.textContent = "İstek gönderiliyor…";
     try {
-      await mcp.callTool("Claude Code Remote", "send_message", { session_id: SESSION,
-        message: "[Sayfadaki Güncelle düğmesi] Üç turnuvanın maçlarını ve Elo puanlarını yeniden çek, sayfayı yayınla." });
+      const anchor = await cm.anchorFor(btn);
+      await cm.sendToClaude({ anchor, text: "güncelle — Üç turnuvanın maçlarını ve Elo puanlarını yeniden çek, sayfayı yayınla." });
       st.textContent = "İstek gönderildi. Veriler çekilince sayfa birkaç dakika içinde kendiliğinden yenilenecek.";
     } catch (e) {
-      const m = { approval_required: "Onay verilmedi. Tekrar basıp izin verin.", not_in_manifest: "Bu bağlantıya izin verilmemiş.",
-        server_not_connected: "Claude Code Remote bağlantısı yok. claude.ai Ayarlar → Bağlayıcılar'dan ekleyin.",
-        needs_reauth: "Claude Code Remote bağlantısını claude.ai ayarlarından yenileyin.",
-        blocked_by_policy: "Bu işlem bu görünümde kullanılamıyor." };
-      const det = (e && (e.code || e.name)) + (e && e.message ? ": " + String(e.message).slice(0, 220) : "");
-      st.textContent = (m[e.code] || "Gönderilemedi.") + " [" + det + "]";
-      console.error("refresh", e);
+      const m = { claude_unavailable: "Claude oturumu şu an ulaşılamıyor.", forbidden: "Bu hesapla gönderilemiyor.", rate_limited: "Çok sık basıldı; biraz bekleyin.", consent_required: "İzin verilmedi. Tekrar basıp izin verin." };
+      st.textContent = (m[e && e.code] || "Gönderilemedi.") + " [" + (e && e.code) + "]";
       btn.disabled = false;
     }
   };
