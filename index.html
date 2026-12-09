@@ -161,6 +161,9 @@ font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;font-size:17px;l
 .cbtn:hover,.cbtn:focus-visible{background:var(--acc2);color:#04102a}
 .mini{display:grid;grid-template-columns:200px minmax(0,1fr);gap:14px;align-items:center;margin-bottom:10px}
 @media(max-width:620px){.mini{grid-template-columns:minmax(0,1fr)}.mini .radar{max-width:220px}}
+.hdr-r{display:flex;flex-direction:column;align-items:flex-end;gap:8px}.rbox{display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:320px;text-align:right}.rbox small{color:var(--mute);font-size:12px}
+.rbtn{all:unset;cursor:pointer;padding:8px 14px;border-radius:999px;background:var(--acc);color:#fff;font:700 15px "Barlow Condensed",Inter,sans-serif;letter-spacing:.05em;text-transform:uppercase}.rbtn:disabled{opacity:.5;cursor:default}.rbtn:focus-visible{outline:2px solid var(--acc2)}
+@media(max-width:700px){.hdr-r,.rbox{align-items:flex-start;text-align:left}}
 footer{color:var(--mute);font-size:12px;margin-top:22px}
 footer a{color:var(--acc2)}
 .err{padding:40px;text-align:center;color:var(--loss)}
@@ -173,7 +176,7 @@ footer a{color:var(--acc2)}
       <h1><span id="ctitle">Şampiyonlar Ligi</span> <span>Rakip Gücü</span></h1>
       <div class="sub" id="csub"></div>
     </div>
-    <div class="stats" id="stats"></div>
+    <div class="hdr-r"><div class="stats" id="stats"></div><div class="rbox"><button id="refresh" class="rbtn" hidden>↻ Verileri güncelle</button><small id="rstat" aria-live="polite"></small></div></div>
   </header>
 
   <nav id="comps" aria-label="Turnuva"><button data-c="ucl" class="on"><i style="background:#3d7bff"></i>Şampiyonlar Ligi</button><button data-c="uel"><i style="background:#ff7a1a"></i>Avrupa Ligi</button><button data-c="uecl"><i style="background:#16b364"></i>Konferans Ligi</button></nav>
@@ -252,6 +255,30 @@ document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => setTab(
 document.querySelectorAll("#comps button").forEach(b => b.onclick = () => boot(b.dataset.c));
 try { tab = localStorage.getItem("tab") || "list"; COMP = localStorage.getItem("comp") || "ucl"; } catch (e) {}
 boot(COMPS[COMP] ? COMP : "ucl");
+// ---- Güncelle düğmesi: bu sayfanın Claude oturumuna güncelleme isteği gönderir ----
+const SESSION = "session_01H7r1RHr6dMA78BGGHjFY32";
+(async () => {
+  const btn = $("#refresh"), st = $("#rstat");
+  const mcp = window.claude ? await window.claude.use("mcp").catch(() => null) : null;
+  if (!mcp) return;
+  btn.hidden = false;
+  btn.onclick = async () => {
+    btn.disabled = true; st.textContent = "İstek gönderiliyor…";
+    try {
+      await mcp.callTool("Claude Code Remote", "send_message", { session_id: SESSION,
+        message: "[Sayfadaki Güncelle düğmesi] Üç turnuvanın maçlarını ve Elo puanlarını yeniden çek, sayfayı yayınla." });
+      st.textContent = "İstek gönderildi. Veriler çekilince sayfa birkaç dakika içinde kendiliğinden yenilenecek.";
+    } catch (e) {
+      const m = { approval_required: "Onay verilmedi. Tekrar basıp izin verin.", not_in_manifest: "Bu bağlantıya izin verilmemiş.",
+        server_not_connected: "Claude Code Remote bağlantısı yok. claude.ai Ayarlar → Bağlayıcılar'dan ekleyin.",
+        needs_reauth: "Claude Code Remote bağlantısını claude.ai ayarlarından yenileyin.",
+        blocked_by_policy: "Bu işlem bu görünümde kullanılamıyor." };
+      st.textContent = m[e.code] || "Gönderilemedi. Oturum kapalı olabilir; birazdan tekrar deneyin.";
+      btn.disabled = false;
+    }
+  };
+})();
+
 
 
 document.querySelectorAll("#metric button").forEach(b => b.onclick = () => {
